@@ -1,4 +1,4 @@
-// Layang & Lentera — game loop, five modes, loupe, zoom/pan, scoring,
+// Layang & Lentera — game loop, six modes, loupe, zoom/pan, scoring,
 // stamps, persistence. Vanilla JS + canvas; scenes come from scene.js,
 // painting from render.js. Static and offline: zero network requests.
 import { PANEL_W, PANEL_H, THEMES, LEVELS, buildScene, hashSeed } from './scene.js';
@@ -31,11 +31,13 @@ const progress = Object.assign(
 
 // -------------------------------------------------------------------- state
 const S = {
-  mode: 'gallery',            // gallery | daily | blitz | mirror | zen
+  mode: 'gallery',            // gallery | daily | blitz | mirror | zen | versus
   levelIndex: 0,
   seed: 1,
   scene: null,
-  found: new Set(),
+  found: new Set(),           // differences claimed by the player
+  aiFound: new Set(),         // versus: differences claimed by the AI
+  aiScore: 0, aiTimer: 3,     // versus: AI score + seconds to its next find
   score: 0, streak: 0, bestStreak: 0, wrong: 0, hintsUsed: 0, hintsLeft: 3,
   timeLeft: 0, timeTotal: 1, elapsed: 0,
   state: 'playing',           // playing | paused | won | lost | menu
@@ -64,6 +66,8 @@ function startLevel(mode, levelIndex, seed) {
   S.seed = seed;
   S.scene = buildScene(seed, levelIndex);
   S.found = new Set();
+  S.aiFound = new Set(); S.aiScore = 0;
+  S.aiTimer = 2.6 + Math.random() * 1.6;   // AI's first find comes soon
   S.streak = 0; S.wrong = 0; S.hintsUsed = 0;
   S.hintsLeft = mode === 'zen' ? 99 : S.scene.level.hints;
   S.elapsed = 0;
@@ -86,25 +90,30 @@ function fmtTime(s) {
 function syncHud() {
   const sc = S.scene;
   if (!sc) return;
-  const modeName = { gallery: 'Gallery', daily: '📅 Harian', blitz: `⚡ Blitz · rantai ${S.chain}`, mirror: '🪞 Mirror', zen: '🧘 Zen' }[S.mode];
-  $('hud-level').textContent = `${sc.theme.icon} ${sc.theme.name} · Lv ${S.levelIndex + 1} · ${modeName}`;
-  $('hud-found').textContent = `${S.found.size}/${sc.diffs.length}`;
+  const modeName = { gallery: 'Gallery', daily: 'Harian', blitz: `Blitz · rantai ${S.chain}`, mirror: 'Mirror', zen: 'Zen', versus: 'Versus AI' }[S.mode];
+  $('hud-level').textContent = `[${sc.theme.icon}] ${sc.theme.name} · Lv ${S.levelIndex + 1} · ${modeName}`;
+  $('hud-found').textContent = S.mode === 'versus'
+    ? `Kamu ${S.found.size} · sisa ${sc.diffs.length - S.found.size - S.aiFound.size}`
+    : `${S.found.size}/${sc.diffs.length} ketemu · sisa ${sc.diffs.length - S.found.size}`;
   $('hud-score').textContent = S.score;
-  $('hud-streak').textContent = S.streak >= 2 ? `🔥×${S.streak}` : '';
+  const vs = $('hud-versus');
+  vs.style.display = S.mode === 'versus' ? '' : 'none';
+  if (S.mode === 'versus') vs.innerHTML = `AI <b>${S.aiFound.size}</b> · ${S.aiScore} poin`;
+  $('hud-streak').textContent = S.streak >= 2 ? `Streak ×${S.streak}` : '';
   const timeEl = $('hud-time');
   timeEl.textContent = S.mode === 'zen' ? fmtTime(S.elapsed) : fmtTime(S.timeLeft);
   timeEl.classList.toggle('danger', S.mode !== 'zen' && S.timeLeft <= 10 && S.state === 'playing');
   $('timebar').style.width = S.mode === 'zen' ? '100%'
     : `${Math.max(0, Math.min(100, (S.timeLeft / S.timeTotal) * 100))}%`;
-  $('hud-stamps').textContent = THEMES.map((th, i) => progress.stamps.includes(i) ? th.stamp : '▢').join('');
+  $('hud-stamps').textContent = THEMES.map((th, i) => progress.stamps.includes(i) ? th.stamp : '··').join(' ');
   $('hud-best').textContent = progress.best[S.mode] ?? 0;
   $('hud-hints').textContent = S.mode === 'zen' ? '∞' : `×${S.hintsLeft}`;
   $('btn-hint').disabled = S.hintsLeft <= 0 || S.state !== 'playing';
   $('btn-loupe').classList.toggle('active', S.loupe);
-  $('btn-pause').textContent = S.state === 'paused' ? '▶️ Lanjut' : '⏸️ Jeda';
+  $('btn-pause').textContent = S.state === 'paused' ? '▶ Lanjut' : '❚❚ Jeda';
 }
 function syncModeButtons() {
-  for (const m of ['gallery', 'daily', 'blitz', 'mirror', 'zen'])
+  for (const m of ['gallery', 'daily', 'blitz', 'mirror', 'zen', 'versus'])
     $(`btn-${m}`).classList.toggle('active', S.mode === m);
 }
 function syncLevels() {
@@ -115,7 +124,7 @@ function syncLevels() {
     const stars = progress.stars[i] ?? 0;
     const b = document.createElement('button');
     b.className = 'level' + (i === S.levelIndex && S.mode === 'gallery' ? ' active' : '');
-    b.innerHTML = `${th.icon} Level ${i + 1} <span class="lv-stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</span>` +
+    b.innerHTML = `[${th.icon}] Level ${i + 1} <span class="lv-stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</span>` +
       `<small>${th.name} · ${lv.diffs} perbedaan · ${fmtTime(lv.time)}</small>`;
     b.onclick = () => { sfx.click(); startLevel('gallery', i, (Math.random() * 1e9) | 0); };
     wrap.appendChild(b);
@@ -132,11 +141,12 @@ function toast(text) {
 function publishState() {
   $('spot-state').textContent = JSON.stringify({
     mode: S.mode, theme: S.scene?.theme.id, level: S.levelIndex,
-    found: S.found.size, total: S.scene?.diffs.length ?? 0,
+    found: S.found.size, aiFound: S.aiFound.size, aiScore: S.aiScore,
+    total: S.scene?.diffs.length ?? 0,
     score: S.score, state: S.state, chain: S.chain,
     timeLeft: Math.round(S.timeLeft), wrong: S.wrong, hintsLeft: S.hintsLeft,
     stamps: progress.stamps, best: progress.best,
-    diffs: (S.scene?.diffs ?? []).map(d => ({ x: Math.round(d.x), y: Math.round(d.y), type: d.type })),
+    diffs: (S.scene?.diffs ?? []).map((d, i) => ({ x: Math.round(d.x), y: Math.round(d.y), type: d.type, by: S.found.has(i) ? 'player' : S.aiFound.has(i) ? 'ai' : null })),
   });
 }
 
@@ -151,19 +161,22 @@ function hideOverlay() { $('overlay').classList.add('hidden'); }
 function showMenu() {
   S.state = 'menu';
   showOverlay(`
-    <h2>🪁 Layang &amp; Lentera 🏮</h2>
+    <h2>★ Layang &amp; Lentera ★</h2>
     <p class="sub">Dua adegan Indonesia yang <b>hampir</b> sama — temukan semua bedanya!<br>
-    5 tema prosedural · 15 level · 147 perbedaan · 10 jenis mutasi berlabel.</p>
+    8 tema prosedural · 24 level · 264 perbedaan · 10 jenis mutasi berlabel · 6 mode.</p>
     <div class="modes">
-      <button class="primary" data-act="gallery">🖼️ Gallery</button>
-      <button data-act="daily">📅 Harian</button>
-      <button data-act="blitz">⚡ Blitz 60 dtk</button>
-      <button data-act="mirror">🪞 Mirror</button>
-      <button data-act="zen">🧘 Zen</button>
+      <button class="primary" data-act="gallery">Gallery</button>
+      <button data-act="daily">Harian</button>
+      <button data-act="blitz">Blitz 60 dtk</button>
+      <button data-act="mirror">Mirror</button>
+      <button data-act="zen">Zen</button>
+      <button data-act="versus">Versus AI</button>
     </div>
-    <p class="sub">Ketuk titik beda di panel mana pun. Streak 🔥 menaikkan skor,
-    ketuk salah −5 detik, 💡 petunjuk −50 poin. Kumpulkan 5 stempel tema 🎟️
-    🛶 🚂 🦋 🕯️ 🪁 — tanpa salah &amp; tanpa hint = ★★★.</p>`);
+    <p class="sub">Ketuk titik beda di panel mana pun. Streak menaikkan skor,
+    ketuk salah −5 detik, petunjuk −50 poin. Di <b>Versus</b> kamu balapan
+    melawan AI pencari beda — siapa mengklaim lebih banyak, dia menang.
+    Kumpulkan 8 stempel tema (PA SP RK PB LL PM BS DT) — tanpa salah
+    &amp; tanpa hint = ★★★.</p>`);
   $('overlay').querySelectorAll('[data-act]').forEach(b => {
     b.onclick = () => { progress.seenTutorial = true; store.save(); launchMode(b.dataset.act); };
   });
@@ -176,6 +189,7 @@ function launchMode(mode) {
   else if (mode === 'blitz') { S.score = 0; S.chain = 0; S.timeLeft = 60; startLevel('blitz', 0, (Math.random() * 1e9) | 0); }
   else if (mode === 'mirror') startLevel('mirror', S.levelIndex, (Math.random() * 1e9) | 0);
   else if (mode === 'zen') startLevel('zen', S.levelIndex, (Math.random() * 1e9) | 0);
+  else if (mode === 'versus') startLevel('versus', S.levelIndex, (Math.random() * 1e9) | 0);
   else startLevel('gallery', S.levelIndex, (Math.random() * 1e9) | 0);
 }
 
@@ -185,12 +199,75 @@ function starsFor() {
   return 1;
 }
 
+function finishVersus() {
+  const sc = S.scene;
+  const mine = S.found.size, theirs = S.aiFound.size;
+  const result = mine > theirs ? 'won' : mine < theirs ? 'lost' : 'draw';
+  S.state = result;
+  const stars = result === 'won' ? starsFor() : 0;
+  const newStamp = result === 'won' && !progress.stamps.includes(sc.level.theme);
+  if (newStamp) progress.stamps.push(sc.level.theme);
+  if (result === 'won') progress.stars[S.levelIndex] = Math.max(progress.stars[S.levelIndex] ?? 0, stars);
+  const newBest = S.score > (progress.best.versus ?? 0);
+  if (newBest) progress.best.versus = S.score;
+  store.save();
+  if (result === 'lost') sfx.lose(); else sfx.win();
+  const title = result === 'won' ? '★ Kamu menang Versus! ★'
+    : result === 'draw' ? 'Seri! Sama kuat.' : 'AI menang kali ini.';
+  showOverlay(`
+    <h2>${title}</h2>
+    ${result === 'won' ? `<div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>` : ''}
+    <div class="big-score">Kamu ${mine} — ${theirs} AI</div>
+    <p class="sub">[${sc.theme.icon}] ${sc.theme.name} · Lv ${S.levelIndex + 1} ·
+    skormu ${S.score} poin · skor AI ${S.aiScore} poin · salah ${S.wrong}` +
+    (newStamp ? `<br>Stempel baru: [${sc.theme.stamp}] ${sc.theme.name} (${progress.stamps.length}/8)` : '') +
+    (newBest ? `<br>Rekor Versus baru!` : `<br>Terbaik Versus: ${progress.best.versus}`) + `</p>
+    <div class="row">
+      <button class="primary" data-act="again">Versus lagi</button>
+      <button data-act="next">Level berikutnya ▶</button>
+      <button data-act="menu">Menu</button>
+    </div>`);
+  $('overlay').querySelectorAll('[data-act]').forEach(b => {
+    b.onclick = () => {
+      if (b.dataset.act === 'again') launchMode('versus');
+      else if (b.dataset.act === 'next') startLevel('versus', Math.min(LEVELS.length - 1, S.levelIndex + 1), (Math.random() * 1e9) | 0);
+      else showMenu();
+    };
+  });
+  syncHud(); syncLevels(); publishState();
+}
+
+// The AI rival: claims one remaining difference at a time. Its interval
+// shrinks on higher levels and as the scene empties, so late-game races
+// get tense. AI finds ring orange and are locked for the player.
+function aiInterval() {
+  const claimed = S.found.size + S.aiFound.size;
+  const base = Math.max(2.0, 6.4 - S.levelIndex * 0.17);
+  const accel = 1 - (claimed / Math.max(1, S.scene.diffs.length)) * 0.35;
+  return base * accel * (0.65 + Math.random() * 0.8);
+}
+function aiFind() {
+  const remaining = S.scene.diffs.map((d, i) => i)
+    .filter(i => !S.found.has(i) && !S.aiFound.has(i));
+  if (!remaining.length) return;
+  const i = remaining[Math.floor(Math.random() * remaining.length)];
+  const d = S.scene.diffs[i];
+  S.aiFound.add(i);
+  S.aiScore += 100;
+  S.labels.push({ x: d.x, y: d.y, text: `AI: ${d.label}`, until: S.t + 1.5, col: '#ffb37a' });
+  toast(`AI menemukan: ${d.label}! Kamu ${S.found.size} — AI ${S.aiFound.size}`);
+  sfx.ai();
+  if (S.found.size + S.aiFound.size >= S.scene.diffs.length) { syncHud(); publishState(); finishVersus(); return; }
+  syncHud(); publishState();
+}
+
 function finishLevel() {
   const sc = S.scene;
+  if (S.mode === 'versus') return finishVersus();
   if (S.mode === 'blitz') {
     S.chain++;
     S.score += 150;
-    toast(`⚡ Adegan bersih! Rantai ${S.chain} · +150`);
+    toast(`Blitz: adegan bersih! Rantai ${S.chain} · +150`);
     sfx.win();
     const next = Math.min(LEVELS.length - 1, S.chain + 2);
     const keepTime = S.timeLeft, keepScore = S.score, keepChain = S.chain, keepStreak = S.bestStreak;
@@ -213,19 +290,19 @@ function finishLevel() {
   sfx.win();
   const isLast = S.levelIndex >= LEVELS.length - 1;
   showOverlay(`
-    <h2>${sc.theme.icon} Level ${S.levelIndex + 1} selesai!</h2>
+    <h2>[${sc.theme.icon}] Level ${S.levelIndex + 1} selesai!</h2>
     <div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
     <div class="big-score">${S.score} poin</div>
     <p class="sub">${sc.diffs.length} perbedaan ketemu · salah ${S.wrong} · hint ${S.hintsUsed}` +
     (S.mode === 'zen' ? ` · waktu ${fmtTime(S.elapsed)}` : ` · bonus waktu +${timeBonus}`) +
-    `<br>Streak terbaik 🔥×${S.bestStreak}` +
-    (newStamp ? `<br>🎟️ Stempel baru: ${sc.theme.stamp} ${sc.theme.name} (${progress.stamps.length}/5)` : '') +
-    (newBest ? `<br>🏆 Rekor baru mode ini!` : `<br>🏆 Terbaik: ${progress.best[S.mode]}`) + `</p>
+    `<br>Streak terbaik ×${S.bestStreak}` +
+    (newStamp ? `<br>Stempel baru: [${sc.theme.stamp}] ${sc.theme.name} (${progress.stamps.length}/8)` : '') +
+    (newBest ? `<br>Rekor baru mode ini!` : `<br>Terbaik: ${progress.best[S.mode]}`) + `</p>
     <div class="row">
       ${isLast ? '' : '<button class="primary" data-act="next">Level berikutnya ▶</button>'}
       <button data-act="replay">↻ Main lagi</button>
-      <button data-act="share">📋 Salin hasil</button>
-      <button data-act="menu">🏠 Menu</button>
+      <button data-act="share">Salin hasil</button>
+      <button data-act="menu">Menu</button>
     </div>`);
   $('overlay').querySelectorAll('[data-act]').forEach(b => {
     b.onclick = () => {
@@ -233,8 +310,8 @@ function finishLevel() {
       else if (b.dataset.act === 'replay') launchMode(S.mode);
       else if (b.dataset.act === 'menu') showMenu();
       else if (b.dataset.act === 'share') {
-        const text = `🪁 Layang & Lentera Lv${S.levelIndex + 1} ${sc.theme.name}: ${'★'.repeat(stars)} ${S.score} poin, ${sc.diffs.length} beda ketemu!`;
-        navigator.clipboard?.writeText(text).then(() => toast('📋 Hasil tersalin!'), () => toast(text));
+        const text = `Layang & Lentera Lv${S.levelIndex + 1} ${sc.theme.name}: ${'★'.repeat(stars)} ${S.score} poin, ${sc.diffs.length} beda ketemu!`;
+        navigator.clipboard?.writeText(text).then(() => toast('Hasil tersalin!'), () => toast(text));
       }
     };
   });
@@ -248,13 +325,13 @@ function finishBlitz() {
   store.save();
   sfx.lose();
   showOverlay(`
-    <h2>⚡ Blitz selesai!</h2>
+    <h2>Blitz selesai!</h2>
     <div class="big-score">${S.score} poin</div>
-    <p class="sub">Rantai ${S.chain} adegan bersih · streak terbaik 🔥×${S.bestStreak}` +
-    (newBest ? '<br>🏆 Rekor Blitz baru!' : `<br>🏆 Terbaik: ${progress.best.blitz}`) + `</p>
+    <p class="sub">Rantai ${S.chain} adegan bersih · streak terbaik ×${S.bestStreak}` +
+    (newBest ? '<br>Rekor Blitz baru!' : `<br>Terbaik: ${progress.best.blitz}`) + `</p>
     <div class="row">
-      <button class="primary" data-act="again">⚡ Blitz lagi</button>
-      <button data-act="menu">🏠 Menu</button>
+      <button class="primary" data-act="again">Blitz lagi</button>
+      <button data-act="menu">Menu</button>
     </div>`);
   $('overlay').querySelectorAll('[data-act]').forEach(b => {
     b.onclick = () => b.dataset.act === 'again' ? launchMode('blitz') : showMenu();
@@ -264,15 +341,16 @@ function finishBlitz() {
 
 function timeOut() {
   if (S.mode === 'blitz') return finishBlitz();
+  if (S.mode === 'versus') return finishVersus();   // clock decides by claims
   S.state = 'lost';
   sfx.lose();
   showOverlay(`
-    <h2>⏰ Waktu habis!</h2>
+    <h2>Waktu habis!</h2>
     <p class="sub">Ketemu ${S.found.size} dari ${S.scene.diffs.length} perbedaan di
     ${S.scene.theme.name}. Coba lagi — adegannya baru!</p>
     <div class="row">
       <button class="primary" data-act="retry">↻ Coba lagi</button>
-      <button data-act="menu">🏠 Menu</button>
+      <button data-act="menu">Menu</button>
     </div>`);
   $('overlay').querySelectorAll('[data-act]').forEach(b => {
     b.onclick = () => b.dataset.act === 'retry' ? launchMode(S.mode) : showMenu();
@@ -287,7 +365,7 @@ function tapPanel(px, py) {
   const slack = S.scene.level.slack;
   let best = -1, bestDist = Infinity;
   S.scene.diffs.forEach((d, i) => {
-    if (S.found.has(i)) return;
+    if (S.found.has(i) || S.aiFound.has(i)) return;
     const dist = Math.hypot(d.x - px, d.y - py);
     if (dist < bestDist) { bestDist = dist; best = i; }
   });
@@ -303,16 +381,16 @@ function tapPanel(px, py) {
     S.labels.push({ x: d.x, y: d.y, text: `${d.icon} ${d.label} +${pts}`, until: S.t + 1.5 });
     toast(`${d.icon} ${d.label}! +${pts}${combo > 1 ? ` · combo ×${combo}` : ''}${S.mode === 'blitz' ? ' · +2 dtk' : ''}`);
     sfx.found(S.streak);
-    if (S.found.size >= S.scene.diffs.length) { syncHud(); publishState(); finishLevel(); return; }
+    if (S.found.size + S.aiFound.size >= S.scene.diffs.length) { syncHud(); publishState(); finishLevel(); return; }
   } else {
     S.wrong++;
     S.streak = 0;
     S.marks.push({ x: px, y: py, kind: 'wrong', until: S.t + 0.7 });
     if (S.mode !== 'zen') {
       S.timeLeft -= 5;
-      toast('❌ Bukan di situ! −5 detik');
+      toast('✗ Bukan di situ! −5 detik');
       if (S.timeLeft <= 0) { S.timeLeft = 0; syncHud(); publishState(); timeOut(); return; }
-    } else toast('❌ Bukan di situ — santai, coba lagi 🧘');
+    } else toast('✗ Bukan di situ — santai, coba lagi');
     sfx.wrong();
   }
   syncHud(); publishState();
@@ -320,14 +398,14 @@ function tapPanel(px, py) {
 
 function useHint() {
   if (S.state !== 'playing' || S.hintsLeft <= 0) return;
-  const remaining = S.scene.diffs.map((d, i) => i).filter(i => !S.found.has(i));
+  const remaining = S.scene.diffs.map((d, i) => i).filter(i => !S.found.has(i) && !S.aiFound.has(i));
   if (!remaining.length) return;
   const i = remaining[Math.floor(Math.random() * remaining.length)];
   const d = S.scene.diffs[i];
   S.hintsLeft--; S.hintsUsed++;
   if (S.mode !== 'zen') S.score = Math.max(0, S.score - 50);
   S.marks.push({ x: d.x, y: d.y, kind: 'hint', until: S.t + 1.6 });
-  toast(`💡 Petunjuk: cari yang “${d.label}” ${d.icon}`);
+  toast(`Petunjuk: cari yang “${d.label}”`);
   sfx.hint();
   syncHud(); publishState();
 }
@@ -442,9 +520,9 @@ canvas.addEventListener('keydown', e => {
 function togglePause() {
   if (S.state === 'playing') {
     S.state = 'paused';
-    showOverlay(`<h2>⏸️ Jeda</h2><p class="sub">Timer berhenti. Tarik napas dulu 🍵</p>
-      <div class="row"><button class="primary" data-act="resume">▶️ Lanjut</button>
-      <button data-act="menu">🏠 Menu</button></div>`);
+    showOverlay(`<h2>❚❚ Jeda</h2><p class="sub">Timer berhenti. Tarik napas dulu.</p>
+      <div class="row"><button class="primary" data-act="resume">▶ Lanjut</button>
+      <button data-act="menu">Menu</button></div>`);
     $('overlay').querySelectorAll('[data-act]').forEach(b => {
       b.onclick = () => b.dataset.act === 'resume' ? togglePause() : showMenu();
     });
@@ -458,7 +536,7 @@ function togglePause() {
 // ------------------------------------------------------------------- buttons
 $('btn-hint').onclick = useHint;
 $('btn-zoom').onclick = () => setZoom(S.zoom >= 2.4 ? 1 : S.zoom * 1.5, BOARD_W / 2, BOARD_H / 2);
-for (const m of ['gallery', 'daily', 'blitz', 'mirror', 'zen'])
+for (const m of ['gallery', 'daily', 'blitz', 'mirror', 'zen', 'versus'])
   $(`btn-${m}`).onclick = () => launchMode(m);
 $('btn-loupe').onclick = () => { S.loupe = !S.loupe; syncHud(); };
 $('btn-pause').onclick = togglePause;
@@ -472,7 +550,7 @@ $('btn-contrast').onclick = () => {
 $('btn-sound').onclick = () => {
   progress.sound = !progress.sound;
   setSound(progress.sound);
-  $('btn-sound').textContent = progress.sound ? '🔊 Suara nyala' : '🔇 Suara mati';
+  $('btn-sound').textContent = progress.sound ? 'Suara: nyala' : 'Suara: mati';
   store.save();
   if (progress.sound) sfx.click();
 };
@@ -500,7 +578,7 @@ function render() {
   if (S.mode === 'mirror') {
     sg.fillStyle = 'rgba(255,209,102,.92)';
     sg.font = 'bold 15px system-ui'; sg.textAlign = 'center';
-    sg.fillText('🪞 MIRROR', PANEL_W + GAP + PANEL_W / 2, 26);
+    sg.fillText('◐ MIRROR', PANEL_W + GAP + PANEL_W / 2, 26);
   }
 
   const scale = viewScale();
@@ -511,12 +589,15 @@ function render() {
   g.scale(S.zoom, S.zoom);
   g.drawImage(sceneCanvas, 0, 0);
 
-  // found rings on both panels (mirror-aware)
-  for (const i of S.found) {
-    const d = sc.diffs[i];
-    ring(d.x, d.y, 34, '#2ed573');
-    const rx = S.mode === 'mirror' ? PANEL_W - d.x : d.x;
-    ring(PANEL_W + GAP + rx, d.y, 34, '#2ed573');
+  // found rings on both panels (mirror-aware): green = player,
+  // orange = AI rival in Versus
+  for (const [set, col] of [[S.found, '#2ed573'], [S.aiFound, '#ff8c42']]) {
+    for (const i of set) {
+      const d = sc.diffs[i];
+      ring(d.x, d.y, 34, col);
+      const rx = S.mode === 'mirror' ? PANEL_W - d.x : d.x;
+      ring(PANEL_W + GAP + rx, d.y, 34, col);
+    }
   }
   // transient marks
   S.marks = S.marks.filter(m => m.until > S.t);
@@ -542,7 +623,7 @@ function render() {
     const rise = (1.5 - (l.until - S.t)) * 26;
     g.lineWidth = 4; g.strokeStyle = 'rgba(8,40,55,.85)';
     g.strokeText(l.text, l.x, l.y - 44 - rise);
-    g.fillStyle = '#ffe9b8';
+    g.fillStyle = l.col ?? '#ffe9b8';
     g.fillText(l.text, l.x, l.y - 44 - rise);
   }
   // keyboard crosshair
@@ -592,8 +673,12 @@ function frame(now) {
       S.timeLeft -= dt;
       if (S.timeLeft <= 0) { S.timeLeft = 0; syncHud(); publishState(); timeOut(); }
     }
+    if (S.mode === 'versus' && S.state === 'playing') {
+      S.aiTimer -= dt;
+      if (S.aiTimer <= 0) { aiFind(); S.aiTimer = aiInterval(); }
+    }
     syncHud();
-  } else if (S.state === 'menu' || S.state === 'won') {
+  } else if (S.state === 'menu' || S.state === 'won' || S.state === 'draw') {
     S.t += dt; // keep the backdrop alive behind cards
   }
   render();
@@ -603,16 +688,16 @@ function frame(now) {
 // ---------------------------------------------------------------------- init
 document.body.classList.toggle('contrast', progress.contrast);
 $('btn-contrast').classList.toggle('active', progress.contrast);
-if (progress.sound) { setSound(true); $('btn-sound').textContent = '🔊 Suara nyala'; }
+if (progress.sound) { setSound(true); $('btn-sound').textContent = 'Suara: nyala'; }
 
-const qMode = ['gallery', 'daily', 'blitz', 'mirror', 'zen'].includes(params.get('mode')) ? params.get('mode') : 'gallery';
+const qMode = ['gallery', 'daily', 'blitz', 'mirror', 'zen', 'versus'].includes(params.get('mode')) ? params.get('mode') : 'gallery';
 const qLevel = Math.max(0, Math.min(LEVELS.length - 1, parseInt(params.get('level') ?? '0', 10) || 0));
 const qSeed = params.has('seed') ? parseInt(params.get('seed'), 10) >>> 0
   : qMode === 'daily' ? dailySeed() : (Math.random() * 1e9) | 0;
 resize();
 startLevel(qMode, qMode === 'daily' && !params.has('level') ? dailyLevel() : qLevel, qSeed);
 
-// screenshot / demo hooks: ?shot=menu|play|found|win&loupe=1
+// screenshot / demo hooks: ?shot=menu|play|found|versus|win&loupe=1
 const shot = params.get('shot');
 if (params.get('loupe') === '1') {
   S.loupe = true;
@@ -620,14 +705,25 @@ if (params.get('loupe') === '1') {
   syncHud();
 }
 if (shot === 'menu') showMenu();
-else if (shot === 'found' || shot === 'win') {
-  const n = shot === 'win' ? S.scene.diffs.length : Math.ceil(S.scene.diffs.length / 2);
+else if (shot === 'found' || shot === 'win' || shot === 'versus') {
+  const total = S.scene.diffs.length;
+  const n = shot === 'win' ? total : Math.ceil(total / 2);
   for (let i = 0; i < n; i++) {
-    const d = S.scene.diffs[i];
     S.found.add(i);
-    S.labels.push({ x: d.x, y: d.y, text: `${d.icon} ${d.label} +100`, until: 1e9 });
+    if (i >= n - 2) {   // label only the freshest finds; rings tell the rest
+      const d = S.scene.diffs[i];
+      S.labels.push({ x: d.x, y: d.y, text: `${d.icon} ${d.label} +100`, until: 1e9 });
+    }
   }
   S.score = n * 110; S.streak = Math.min(n, 6); S.bestStreak = S.streak;
+  if (shot === 'versus') {
+    const aiN = Math.max(1, n - 2);
+    for (let i = n; i < Math.min(total, n + aiN); i++) S.aiFound.add(i);
+    S.aiScore = S.aiFound.size * 100;
+    S.aiTimer = 1e9;   // freeze the rival for the screenshot
+    const d = S.scene.diffs[n];
+    if (d) S.labels.push({ x: d.x, y: d.y, text: `AI: ${d.label}`, until: 1e9, col: '#ffb37a' });
+  }
   if (shot === 'win') { S.timeLeft = Math.max(S.timeLeft, 42); finishLevel(); }
   syncHud(); publishState();
 } else if (!progress.seenTutorial && ![...params.keys()].length) {

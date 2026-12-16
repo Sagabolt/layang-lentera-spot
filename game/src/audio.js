@@ -28,6 +28,7 @@ function tone(freq, dur = 0.14, type = 'sine', gain = 0.16, when = 0) {
 export const sfx = {
   found(streak = 1) { tone(660 + Math.min(streak, 8) * 60, .16, 'triangle', .2); tone(990 + Math.min(streak, 8) * 60, .2, 'sine', .14, .07); },
   wrong() { tone(180, .22, 'sawtooth', .08); tone(140, .26, 'sawtooth', .07, .05); },
+  ai() { tone(392, .13, 'square', .05); tone(330, .16, 'square', .045, .08); },
   hint() { tone(880, .12, 'sine', .12); tone(1174, .16, 'sine', .1, .09); },
   win() { [523, 659, 784, 1046].forEach((f, i) => tone(f, .24, 'triangle', .18, i * .12)); },
   lose() { [392, 330, 262].forEach((f, i) => tone(f, .26, 'triangle', .14, i * .15)); },

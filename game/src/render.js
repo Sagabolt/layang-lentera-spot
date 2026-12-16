@@ -1,7 +1,8 @@
-// Canvas painter: five animated procedural themes + 36 object kinds.
+// Canvas painter: eight animated procedural themes + 45 object kinds.
 // Both panels are painted with the same clock `t`, so every animation
 // (river flow, passing train, butterflies, floating lanterns, swaying
-// kites) is pixel-identical left and right — only the programmed
+// kites, night-market string lights, lake mist) is pixel-identical
+// left and right — only the programmed
 // mutations differ. No image assets, no network.
 import { PANEL_W as W, PANEL_H as H, PALETTE } from './scene.js';
 
@@ -155,7 +156,84 @@ function bgLayang(g, t) {
   }
   for (let i = 0; i < 26; i++) circ(g, hash(i * 37) * W, 452 + hash(i * 43) * 100, 2.2, 'rgba(190,150,90,.55)');
 }
-const BG = { pasar: bgPasar, kereta: bgKereta, kebun: bgKebun, perpus: bgPerpus, layang: bgLayang };
+
+function bgMalam(g, t) {
+  grad(g, [[0, '#191238'], [.45, '#3b2058'], [.72, '#6b3050'], [1, '#2a1a30']]);
+  circ(g, 536, 74, 30, '#f6f1d3'); circ(g, 524, 66, 26, '#241448');
+  for (let i = 0; i < 40; i++) circ(g, hash(i * 7) * W, hash(i * 19) * 210, 1.7, 'rgba(255,255,230,.85)');
+  g.fillStyle = 'rgba(24,14,44,.85)';                              // rooftops
+  for (let i = 0; i < 6; i++) { const x = i * 112 - 20, h = 70 + hash(i * 13) * 60; g.fillRect(x, 300 - h, 104, h); tri(g, x - 6, 300 - h, x + 52, 262 - h, x + 110, 300 - h, 'rgba(24,14,44,.9)'); }
+  for (let r2 = 0; r2 < 3; r2++) {                                 // string lights
+    const y0 = 96 + r2 * 74;
+    g.strokeStyle = 'rgba(20,12,36,.8)'; g.lineWidth = 2.2; g.beginPath();
+    g.moveTo(-10, y0);
+    g.quadraticCurveTo(W / 2, y0 + 64, W + 10, y0 - 8); g.stroke();
+    for (let i = 0; i < 15; i++) {
+      const u = i / 14, x = -10 + u * (W + 20);
+      const y = (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * (y0 + 64) + u * u * (y0 - 8);
+      const tw = .65 + .35 * Math.sin(t * 3 + i * 1.7 + r2 * 2);
+      glow(g, x, y + 7, 17 * tw, 'rgba(255,190,90,.5)');
+      circ(g, x, y + 7, 4.6, PALETTE[(i + r2 * 4) % PALETTE.length]);
+    }
+  }
+  g.fillStyle = '#3a2438'; g.fillRect(0, 446, W, 114);             // street
+  g.fillStyle = 'rgba(255,190,120,.14)'; g.fillRect(0, 446, W, 12);
+  for (let i = 0; i < 22; i++) ell(g, hash(i * 29) * W, 470 + hash(i * 37) * 80, 17, 4.6, 'rgba(255,200,140,.13)');
+}
+function bgBengkel(g, t) {
+  grad(g, [[0, '#f7d9a8'], [.42, '#f2b880'], [.7, '#c97e5a'], [1, '#8a5a44']]);
+  circ(g, 92, 82, 36, '#fff0c0'); glow(g, 92, 82, 100, 'rgba(255,220,150,.55)');
+  const wall = ['#b5654d', '#c98a5e', '#a85751', '#cf9a68', '#b06a52'];
+  for (let i = 0; i < 5; i++) {                                    // old-town shophouses
+    const x = i * 128 - 14, h = 250 + hash(i * 11) * 70;
+    g.fillStyle = wall[i]; g.fillRect(x, 420 - h, 120, h);
+    tri(g, x - 8, 420 - h, x + 60, 372 - h, x + 128, 420 - h, '#6e3b2e');
+    for (let wy = 0; wy < 3; wy++) for (let wx = 0; wx < 2; wx++) {
+      const lit = hash(i * 31 + wy * 7 + wx) > .45;
+      rr(g, x + 18 + wx * 52, 448 - h + wy * 62, 32, 42, 14, lit ? '#ffe3a3' : '#5d4038');
+    }
+    g.fillStyle = 'rgba(90,50,40,.55)'; g.fillRect(x, 404, 120, 16);
+  }
+  g.fillStyle = '#7d5a48'; g.fillRect(0, 420, W, 140);             // cobblestones
+  g.strokeStyle = 'rgba(60,38,28,.5)'; g.lineWidth = 2.2;
+  for (let r2 = 0; r2 < 5; r2++) {
+    const y = 438 + r2 * 27;
+    g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
+    for (let x = (r2 % 2) * 34; x < W; x += 68) line(g, x, y, x - 8, y + 27, 'rgba(60,38,28,.45)', 2.2);
+  }
+  for (const x of [70, 310, 550]) {                                // street lamps
+    line(g, x, 430, x, 322, '#3d2c26', 5);
+    glow(g, x, 312, 44, 'rgba(255,205,110,.55)');
+    circ(g, x, 312, 11, '#ffe9a8');
+    tri(g, x - 16, 304, x, 286, x + 16, 304, '#3d2c26');
+  }
+}
+function bgDanau(g, t) {
+  grad(g, [[0, '#ffe0c2'], [.34, '#ffc9a8'], [.48, '#8fc7bd'], [.62, '#4d9aa8'], [1, '#2c6e8a']]);
+  circ(g, 310, 150, 42, '#fff3c4'); glow(g, 310, 150, 130, 'rgba(255,220,150,.6)');
+  for (let i = 0; i < 4; i++) {                                    // misty ridges
+    const x = i * 180 - 70, h = 120 + hash(i * 9) * 70;
+    tri(g, x, 292, x + 115, 292 - h, x + 235, 292, i % 2 ? 'rgba(90,130,140,.75)' : 'rgba(110,150,155,.65)');
+  }
+  g.fillStyle = 'rgba(255,255,255,.34)';                           // mist bands
+  for (let i = 0; i < 3; i++) ell(g, W / 2 + Math.sin(t * .3 + i * 2) * 26, 282 + i * 30, 340, 13, 'rgba(255,255,255,.30)');
+  g.strokeStyle = 'rgba(255,240,200,.55)'; g.lineWidth = 3;        // sun glitter
+  for (let i = 0; i < 12; i++) {
+    const y = 330 + i * 18, w = 26 + hash(i * 17) * 60, x = 310 + Math.sin(t * 1.6 + i * 2.3) * 34;
+    line(g, x - w / 2, y, x + w / 2, y, 'rgba(255,240,200,.5)', 3);
+  }
+  for (let i = 0; i < 18; i++) {                                   // lotus pads
+    const x = hash(i * 23) * W, y = 356 + hash(i * 41) * 190, r = 13 + hash(i * 7) * 17;
+    ell(g, x, y, r, r * .34, i % 2 ? '#3e8e6e' : '#57a773');
+    if (i % 4 === 0) circ(g, x + r * .4, y - 6, 5, '#f7a8c4');
+  }
+  for (const sx of [8, W - 8]) for (let i = 0; i < 9; i++) {       // reeds
+    const x = sx + (sx < W / 2 ? 1 : -1) * hash(i * 13) * 30, sway = Math.sin(t * 1.4 + i) * 5;
+    line(g, x, H, x + sway, H - 90 - hash(i * 7) * 70, '#2d6a4f', 3.4);
+    ell(g, x + sway, H - 96 - hash(i * 7) * 70, 4.6, 13, '#8a5a33');
+  }
+}
+const BG = { pasar: bgPasar, kereta: bgKereta, kebun: bgKebun, perpus: bgPerpus, layang: bgLayang, malam: bgMalam, bengkel: bgBengkel, danau: bgDanau };
 
 // ------------------------------------------------------------------- objects
 // Drawn in local coords, roughly radius 30, origin at centre.
@@ -163,7 +241,7 @@ function drawObject(g, o, t) {
   const c = PALETTE[o.c], c2 = PALETTE[(o.c + 5) % PALETTE.length];
   const bob = Math.sin(t * 1.7 + o.v * 9) * 2.2;
   g.save();
-  g.translate(o.x, o.y + (['boat', 'fish', 'kite', 'balloon', 'butterfly', 'bee', 'bird', 'lantern', 'star'].includes(o.kind) ? bob : 0));
+  g.translate(o.x, o.y + (['boat', 'fish', 'kite', 'balloon', 'butterfly', 'bee', 'bird', 'lantern', 'star', 'dragonfly', 'lotus', 'frog'].includes(o.kind) ? bob : 0));
   g.rotate(o.rot); g.scale(o.flip * o.s, o.s);
   g.shadowColor = 'rgba(30,20,50,.28)'; g.shadowBlur = 5; g.shadowOffsetY = 3;
   const pat = () => pattern(g, o.pat, 'rgba(255,255,255,.55)');
@@ -437,11 +515,113 @@ function drawObject(g, o, t) {
       tri(g, -5, 15, 5, 15, 0, 22, c2);
       g.beginPath(); g.moveTo(0, 22); g.quadraticCurveTo(Math.sin(t * 2.6 + o.v * 8) * 9, 34, 0, 46);
       g.strokeStyle = INK; g.lineWidth = 2; g.stroke(); break;
+    case 'stall':
+      line(g, -30, 30, -30, -14, '#6e4f2a', 4.4); line(g, 30, 30, 30, -14, '#6e4f2a', 4.4);
+      tri(g, -40, -12, 0, -38, 40, -12, c); pat();
+      for (let i = -3; i <= 3; i++) circ(g, i * 11, -11, 5.4, i % 2 ? c2 : '#fff6e0');
+      rr(g, -34, 6, 68, 24, 4, '#8a5a33'); pat();
+      rr(g, -34, 0, 68, 9, 3, c2);
+      for (let i = 0; i < 4; i++) circ(g, -24 + i * 16, -3, 6, PALETTE[(o.c + i * 3) % 12]);
+      if (o.lit) { glow(g, 0, -20, 42, 'rgba(255,196,80,.6)'); circ(g, 0, -20, 6.4, '#ffe9a8'); }
+      g.fillStyle = '#fff'; g.font = 'bold 12px system-ui'; g.textAlign = 'center';
+      g.save(); g.scale(o.flip, 1); g.fillText(o.text, 0, 22); g.restore(); break;
+    case 'bowl':
+      g.beginPath(); g.arc(0, -2, 30, 0, Math.PI); g.closePath();
+      g.fillStyle = c; g.fill(); pat(); g.strokeStyle = INK; g.lineWidth = 2; g.stroke();
+      ell(g, 0, -2, 30, 8, '#f7d08a');
+      g.strokeStyle = '#e8a94e'; g.lineWidth = 2.6;
+      for (let i = 0; i < Math.min(o.count, 5); i++) {
+        g.beginPath(); g.arc(-16 + i * 8, -4 - (i % 2) * 3, 6, Math.PI, 0); g.stroke();
+      }
+      circ(g, 12, -8, 7, '#fff6e0'); circ(g, 12, -8, 3.4, '#f4a261');
+      ell(g, -13, -9, 6, 4, '#52b788');
+      line(g, 8, -8, 30, -34, '#8a5a33', 3.4); line(g, 15, -6, 36, -28, '#8a5a33', 3.4);
+      rr(g, -14, 26, 28, 6, 3, c2);
+      g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 2.6;
+      for (const x of [-10, 2]) { g.beginPath(); g.moveTo(x, -16); g.quadraticCurveTo(x + Math.sin(t * 3.4 + x) * 4, -24, x, -32); g.stroke(); }
+      break;
+    case 'skewer': {
+      rr(g, -32, 8, 64, 22, 5, '#4a4a55'); pat();
+      for (let i = 0; i < 5; i++) circ(g, -24 + i * 12, 16, 5, o.lit ? '#ff7b3f' : '#6b6b78');
+      if (o.lit) glow(g, 0, 14, 40, 'rgba(255,130,60,.55)');
+      for (let i = 0; i < Math.min(o.count, 5); i++) {
+        const x = -24 + i * 12;
+        line(g, x, 12, x + 7, -30, '#c9a06a', 2.8);
+        for (let j = 0; j < 3; j++) rr(g, x + 1 + j * 2 - 6, -26 + j * 11, 13, 10, 3, j % 2 ? c : c2);
+      }
+      line(g, -32, 30, -26, 40, '#333', 4); line(g, 32, 30, 26, 40, '#333', 4); break;
+    }
+    case 'bicycle': {
+      for (const x of [-24, 24]) {
+        g.beginPath(); g.arc(x, 16, 17, 0, 7); g.strokeStyle = '#333'; g.lineWidth = 4.4; g.stroke();
+        for (let i = 0; i < 4; i++) line(g, x, 16, x + Math.cos(i * 1.57 + .4) * 15, 16 + Math.sin(i * 1.57 + .4) * 15, 'rgba(120,120,130,.8)', 1.8);
+        circ(g, x, 16, 3.4, '#888');
+      }
+      line(g, -24, 16, -6, -12, c, 5); line(g, -6, -12, 16, -10, c, 5);
+      line(g, 16, -10, 24, 16, c, 5); line(g, -24, 16, 2, 14, c2, 4.4);
+      line(g, 2, 14, -6, -12, c2, 4.4); line(g, 2, 14, 16, -10, c, 4.4);
+      circ(g, 2, 14, 6, '#555');
+      rr(g, -16, -19, 19, 7, 3.4, '#6e4f2a');
+      line(g, 16, -10, 20, -24, '#555', 4);
+      g.beginPath(); g.arc(24, -25, 7, Math.PI * .9, Math.PI * 1.9); g.strokeStyle = '#555'; g.lineWidth = 3.6; g.stroke();
+      rr(g, 22, -16, 17, 13, 3, c2); pat(); break;
+    }
+    case 'wheel':
+      g.beginPath(); g.arc(0, 0, 29, 0, 7); g.strokeStyle = '#333'; g.lineWidth = 8; g.stroke();
+      g.beginPath(); g.arc(0, 0, 23, 0, 7); g.strokeStyle = c; g.lineWidth = 3.4; g.stroke();
+      for (let i = 0; i < 6; i++) line(g, 0, 0, Math.cos(i * 1.047) * 23, Math.sin(i * 1.047) * 23, 'rgba(140,140,150,.9)', 2.4);
+      circ(g, 0, 0, 7, c2); circ(g, 0, 0, 3, '#333');
+      circ(g, 20, -20, 4.6, '#e63946'); break;
+    case 'gear':
+      for (let i = 0; i < 8; i++) {
+        g.save(); g.rotate(i * Math.PI / 4); rr(g, -6, -34, 12, 15, 3, c); g.restore();
+      }
+      circ(g, 0, 0, 25, c); pat();
+      circ(g, 0, 0, 11, '#f2e8d8'); circ(g, 0, 0, 5, c2);
+      for (let i = 0; i < 4; i++) circ(g, Math.cos(i * 1.57 + .78) * 17, Math.sin(i * 1.57 + .78) * 17, 3.6, 'rgba(255,255,255,.75)');
+      break;
+    case 'lotus':
+      ell(g, 0, 16, 34, 10, '#3e8e6e'); ell(g, -18, 20, 20, 7, '#57a773');
+      for (let i = 0; i < Math.min(o.count + 2, 7); i++) {
+        const a = -1.15 + i * (2.3 / Math.max(1, Math.min(o.count + 2, 7) - 1));
+        g.save(); g.translate(Math.sin(a) * 17, 8 - Math.cos(a) * 9); g.rotate(a * .75);
+        ell(g, 0, -9, 8.4, 16, i % 2 ? '#f7a8c4' : c); g.restore();
+      }
+      circ(g, 0, 2, 6.4, '#ffd166'); pat(); break;
+    case 'frog':
+      ell(g, -19, 15, 13, 7, c2); ell(g, 19, 15, 13, 7, c2);
+      ell(g, 0, 6, 24, 18, c); ell(g, 0, 13, 15, 11, '#eaf7d8');
+      for (const x of [-12, 12]) {
+        circ(g, x, -13, 8.4, c); circ(g, x, -13, 5.6, '#fff');
+        const blink = (t + o.v * 5) % 3.8 < .13 ? .18 : 1;
+        ell(g, x, -13, 2.8, 2.8 * blink, '#222');
+      }
+      circ(g, -17, 4, 4.6, 'rgba(247,168,196,.8)'); circ(g, 17, 4, 4.6, 'rgba(247,168,196,.8)');
+      g.beginPath(); g.arc(0, 2, 11, .35, Math.PI - .35); g.strokeStyle = '#2d5a34'; g.lineWidth = 2.6; g.stroke();
+      break;
+    case 'dragonfly': {
+      const flap = Math.sin(t * 16 + o.v * 14) * .3;
+      for (const s of [-1, 1]) for (const b of [0, 1]) {
+        g.save(); g.translate(0, -6 + b * 9); g.rotate(s * (.5 + b * .42) + flap * s);
+        ell(g, s * 20, 0, 21, 6.4, 'rgba(190,235,255,.72)'); g.restore();
+      }
+      ell(g, 0, 8, 5.4, 25, c); pat();
+      for (let i = 0; i < 4; i++) line(g, -5, 2 + i * 9, 5, 2 + i * 9, 'rgba(255,255,255,.65)', 2.2);
+      circ(g, 0, -19, 8.4, c2);
+      circ(g, -4.6, -21, 3.8, '#223'); circ(g, 4.6, -21, 3.8, '#223'); break;
+    }
     default:
       circ(g, 0, 0, 24, c); pat();
   }
   g.restore();
 }
+
+// Standing objects get a soft contact shadow so they sit on the ground
+// (or deck/platform/rug) instead of floating over the backdrop.
+const GROUNDED = new Set(['crate', 'fruit', 'basket', 'pot', 'cup', 'bench',
+  'suitcase', 'tent', 'bucket', 'crab', 'shell', 'cat', 'book', 'candle',
+  'globe', 'mushroom', 'flower', 'stall', 'bowl', 'skewer', 'bicycle',
+  'wheel', 'train', 'signal', 'lamp', 'sign', 'umbrella', 'flag', 'pine', 'tree']);
 
 /** Paint one panel (620x560) at the current transform origin. */
 export function drawPanel(g, scene, objects, t, contrast = false) {
@@ -451,7 +631,11 @@ export function drawPanel(g, scene, objects, t, contrast = false) {
   BG[scene.theme.id](g, t);
   if (contrast) { g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(0, 0, W, H); }
   const sorted = [...objects].sort((a, b) => a.y - b.y);
-  for (const o of sorted) if (!o.hidden) drawObject(g, o, t);
+  for (const o of sorted) {
+    if (o.hidden) continue;
+    if (GROUNDED.has(o.kind)) ell(g, o.x, o.y + 31 * o.s, 30 * o.s, 7 * o.s, 'rgba(30,20,40,.20)');
+    drawObject(g, o, t);
+  }
   g.restore();
   g.strokeStyle = contrast ? '#fff' : 'rgba(255,255,255,.5)';
   g.lineWidth = 3; g.strokeRect(1.5, 1.5, W - 3, H - 3);

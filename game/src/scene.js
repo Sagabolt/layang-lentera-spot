@@ -1,5 +1,5 @@
 // Layang & Lentera — seeded scene generator + mutation engine.
-// Five procedural themes, 15 levels, 147 programmed differences total.
+// Eight procedural themes, 24 levels, 264 programmed differences total.
 // Pure module (no DOM): the same seed always builds the same scene, so the
 // Daily mode is identical for everyone and tests can verify every level.
 
@@ -7,20 +7,44 @@ export const PANEL_W = 620;
 export const PANEL_H = 560;
 
 export const THEMES = [
-  { id: 'pasar',    name: 'Pasar Apung Pagi',        icon: '🛶', stamp: '🛶',
+  { id: 'pasar',    name: 'Pasar Apung Pagi',        icon: 'PA', stamp: 'PA',
     kinds: ['boat','crate','fruit','umbrella','lantern','fish','sign','basket','bird','pot','flag','cup'] },
-  { id: 'kereta',   name: 'Stasiun Pegunungan',       icon: '🚂', stamp: '🚂',
+  { id: 'kereta',   name: 'Stasiun Pegunungan',       icon: 'SP', stamp: 'SP',
     kinds: ['train','signal','clock','bench','sign','suitcase','lamp','flag','bird','crate','ticket','pine'] },
-  { id: 'kebun',    name: 'Rumah Kaca Kebun Raya',    icon: '🌿', stamp: '🦋',
+  { id: 'kebun',    name: 'Rumah Kaca Kebun Raya',    icon: 'RK', stamp: 'RK',
     kinds: ['flower','butterfly','pot','tree','bird','lantern','sign','basket','mushroom','bee','leaf','cup'] },
-  { id: 'perpus',   name: 'Perpustakaan Ajaib',       icon: '📚', stamp: '🕯️',
+  { id: 'perpus',   name: 'Perpustakaan Ajaib',       icon: 'PB', stamp: 'PB',
     kinds: ['book','candle','globe','lantern','sign','owl','cup','key','scroll','clock','cat','star'] },
-  { id: 'layang',   name: 'Festival Layang-Layang',   icon: '🪁', stamp: '🪁',
+  { id: 'layang',   name: 'Festival Layang-Layang',   icon: 'LL', stamp: 'LL',
     kinds: ['kite','flag','tent','crab','shell','bucket','balloon','bird','sign','umbrella','star','fish'] },
+  { id: 'malam',    name: 'Pasar Malam Kuliner',      icon: 'PM', stamp: 'PM',
+    kinds: ['stall','bowl','skewer','lantern','sign','crate','cup','umbrella','flag','basket','fruit','lamp'] },
+  { id: 'bengkel',  name: 'Bengkel Sepeda Kota Tua',  icon: 'BS', stamp: 'BS',
+    kinds: ['bicycle','wheel','gear','sign','crate','lamp','clock','key','flag','bench','cup','ticket'] },
+  { id: 'danau',    name: 'Danau Teratai Fajar',      icon: 'DT', stamp: 'DT',
+    kinds: ['lotus','frog','dragonfly','boat','fish','bird','flower','lantern','basket','leaf','umbrella','sign'] },
 ];
 
-// 15 levels (3 per theme), differences climb 5 -> 14. Total = 147.
-export const LEVEL_DIFFS = [5, 6, 7, 7, 8, 9, 9, 10, 11, 11, 12, 13, 12, 13, 14];
+// Scene coherence: every kind lives in a believable band of the 6-row
+// grid (sky things fly, boats/fish/lotus sit on the water, stalls,
+// benches and bicycles stand on the ground), so a panel reads as a
+// place rather than a floating collage. [minRow, maxRow], rows 0..5.
+export const ZONES = {
+  kite: [0,2], balloon: [0,2], star: [0,2], bird: [0,3], butterfly: [0,3],
+  bee: [0,3], dragonfly: [0,3], owl: [0,3], lantern: [0,4], leaf: [0,4],
+  clock: [0,3], flag: [1,5], sign: [1,5], umbrella: [1,5], lamp: [1,5],
+  ticket: [1,5], pine: [1,5], tree: [1,5], book: [1,5], key: [1,5],
+  scroll: [1,5], gear: [1,5], crate: [2,5], fruit: [2,5], basket: [2,5],
+  pot: [2,5], cup: [2,5], signal: [2,5], flower: [2,5], candle: [2,5],
+  globe: [2,5], stall: [2,5], bowl: [2,5], skewer: [2,5], bicycle: [2,5],
+  wheel: [2,5], train: [3,5], bench: [3,5], suitcase: [3,5],
+  mushroom: [3,5], cat: [3,5], tent: [3,5], boat: [3,5], fish: [3,5],
+  lotus: [3,5], frog: [3,5], bucket: [3,5], crab: [4,5], shell: [4,5],
+};
+
+// 24 levels (3 per theme), differences climb 5 -> 16. Total = 264.
+export const LEVEL_DIFFS = [5, 7, 9, 7, 9, 11, 8, 10, 12, 9, 11, 13,
+                            10, 12, 14, 10, 12, 14, 11, 13, 15, 12, 14, 16];
 export const TOTAL_DIFFS = LEVEL_DIFFS.reduce((a, b) => a + b, 0);
 export const LEVELS = LEVEL_DIFFS.map((diffs, i) => ({
   index: i,
@@ -32,16 +56,16 @@ export const LEVELS = LEVEL_DIFFS.map((diffs, i) => ({
 }));
 
 export const MUTATIONS = {
-  vanish:  { label: 'Hilang',          icon: '👻' },
-  recolor: { label: 'Ganti warna',     icon: '🎨' },
-  flip:    { label: 'Balik arah',      icon: '🔄' },
-  move:    { label: 'Geser',           icon: '↔️' },
-  recount: { label: 'Jumlah berubah',  icon: '🔢' },
-  retext:  { label: 'Teks berubah',    icon: '✏️' },
-  resize:  { label: 'Ukuran berubah',  icon: '📏' },
-  rotate:  { label: 'Putar',           icon: '🌀' },
-  pattern: { label: 'Pola berubah',    icon: '🧩' },
-  lit:     { label: 'Lampu berubah',   icon: '💡' },
+  vanish:  { label: 'Hilang',          icon: '○' },
+  recolor: { label: 'Ganti warna',     icon: '●' },
+  flip:    { label: 'Balik arah',      icon: '◐' },
+  move:    { label: 'Geser',           icon: '→' },
+  recount: { label: 'Jumlah berubah',  icon: '#' },
+  retext:  { label: 'Teks berubah',    icon: 'T' },
+  resize:  { label: 'Ukuran berubah',  icon: '+' },
+  rotate:  { label: 'Putar',           icon: '↻' },
+  pattern: { label: 'Pola berubah',    icon: '≡' },
+  lit:     { label: 'Lampu berubah',   icon: '★' },
 };
 
 // Which mutation types each kind can visibly carry (besides the universal
@@ -58,8 +82,11 @@ const EXTRA = {
   globe: ['rotate'], owl: ['flip'], key: ['rotate','flip'], scroll: ['retext','rotate'],
   cat: ['flip'], star: ['rotate','lit'], kite: ['flip','pattern','rotate'], tent: ['pattern','flip'],
   crab: ['flip'], shell: ['recount','pattern'], bucket: ['pattern','recount'], balloon: ['pattern'],
+  stall: ['pattern','retext','lit'], bowl: ['pattern','recount'], skewer: ['recount','lit'],
+  bicycle: ['flip','pattern'], wheel: ['rotate','pattern'], gear: ['rotate'],
+  lotus: ['recount','pattern'], frog: ['flip'], dragonfly: ['flip','pattern'],
 };
-const TEXTS = ['KOPI','SATE','BUKU','TEH','IKAN','BUNGA','ROTI','SUSU','MADU','KUE','JAMU','ES','NASI','GULA','LADA','TIKET','A1','B7','07','12','3B','OK'];
+const TEXTS = ['KOPI','SATE','BUKU','TEH','IKAN','BUNGA','ROTI','SUSU','MADU','KUE','JAMU','ES','NASI','GULA','LADA','TIKET','A1','B7','07','12','3B','OK','MIE','BAKSO','SEDA','BENGKEL','BAN','REM'];
 export const PALETTE = ['#e07a5f','#f2cc8f','#81b29a','#3d7ea6','#e63946','#f4a261','#2a9d8f','#9b5de5','#f15bb5','#00bbf9','#fee440','#606c38'];
 
 export function mulberry32(a) {
@@ -95,14 +122,26 @@ export function buildScene(seed, levelIndex) {
   const theme = THEMES[level.theme];
   const rng = mulberry32((seed ^ Math.imul(levelIndex + 1, 0x9e3779b1)) >>> 0);
 
-  // --- place objects on a jittered 6x6 grid (perspective: lower = bigger)
-  const kinds = shuffled(rng, [...theme.kinds, ...theme.kinds, ...theme.kinds]);
+  // --- place objects on a jittered 6x6 grid (perspective: lower = bigger).
+  // Each cell takes the least-used kind whose zone includes this row
+  // (max 3 of a kind), so sky/water/ground objects stay where they
+  // belong and every theme kind shows up.
+  const kindOrder = shuffled(rng, theme.kinds);
+  const usedKinds = {};
   const objects = [];
-  let ki = 0;
   for (let row = 0; row < 6; row++) {
     for (let col = 0; col < 6; col++) {
       if (rng() < 0.12) continue;                       // breathing room
-      const kind = kinds[ki++ % kinds.length];
+      const inZone = kindOrder.filter(k => {
+        const z = ZONES[k] ?? [0, 5];
+        return row >= z[0] && row <= z[1];
+      });
+      const underCap = inZone.filter(k => (usedKinds[k] ?? 0) < 3);
+      const pool = underCap.length ? underCap : inZone.length ? inZone : kindOrder;
+      const minUsed = Math.min(...pool.map(k => usedKinds[k] ?? 0));
+      const least = pool.filter(k => (usedKinds[k] ?? 0) === minUsed);
+      const kind = least[Math.floor(rng() * least.length)];
+      usedKinds[kind] = (usedKinds[kind] ?? 0) + 1;
       const x = 58 + col * 101 + (rng() - 0.5) * 34;
       const y = 66 + row * 88 + (rng() - 0.5) * 26;
       objects.push({
@@ -120,17 +159,38 @@ export function buildScene(seed, levelIndex) {
     }
   }
 
-  // --- choose mutation targets: distinct objects, well separated
+  // --- choose mutation targets: distinct objects, well separated.
+  // Several greedy attempts (seeded shuffles) + max-min fill; keep the
+  // set whose closest pair is farthest apart, so even 16-difference
+  // levels stay tappable without overlap.
   const want = level.diffs;
-  const order = shuffled(rng, objects);
-  const targets = [];
-  for (const minSep of [86, 74, 62, 0]) {
-    for (const o of order) {
-      if (targets.length >= want) break;
-      if (targets.includes(o)) continue;
-      if (targets.every(t => Math.hypot(t.x - o.x, t.y - o.y) >= minSep)) targets.push(o);
+  let targets = [], bestMinSep = -1;
+  for (let attempt = 0; attempt < 48 && bestMinSep < 78; attempt++) {
+    const order = shuffled(rng, objects);
+    const cand = [];
+    for (const minSep of [92, 84, 76, 68]) {
+      for (const o of order) {
+        if (cand.length >= want) break;
+        if (cand.includes(o)) continue;
+        if (cand.every(t => Math.hypot(t.x - o.x, t.y - o.y) >= minSep)) cand.push(o);
+      }
+      if (cand.length >= want) break;
     }
-    if (targets.length >= want) break;
+    while (cand.length < want) {                        // max-min fill
+      let best = null, bestD = -1;
+      for (const o of order) {
+        if (cand.includes(o)) continue;
+        const d = Math.min(...cand.map(t => Math.hypot(t.x - o.x, t.y - o.y)));
+        if (d > bestD) { bestD = d; best = o; }
+      }
+      if (!best) break;
+      cand.push(best);
+    }
+    let minSep = Infinity;
+    for (let i = 0; i < cand.length; i++)
+      for (let j = i + 1; j < cand.length; j++)
+        minSep = Math.min(minSep, Math.hypot(cand[i].x - cand[j].x, cand[i].y - cand[j].y));
+    if (minSep > bestMinSep) { bestMinSep = minSep; targets = cand; }
   }
 
   // --- apply mutations to the right-hand copy
