@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Layang &amp; Lentera — Spot the Difference · 5 tema, 15 level, 5 mode</title>
+<meta name="description" content="Spot the difference 5 tema prosedural Indonesia (pasar apung, stasiun pegunungan, rumah kaca, perpustakaan ajaib, festival layang-layang), 15 level, 147 perbedaan, mode Gallery/Harian/Blitz/Mirror/Zen, loupe, stempel koleksi.">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: radial-gradient(1200px 720px at 50% -10%, #14586b, #0b2436 68%);
+    color: #fdf6e3; min-height: 100vh; padding: 14px 14px 28px;
+  }
+  body.contrast { background: #04121e; color: #ffffff; }
+  header { max-width: 1280px; margin: 0 auto 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+  h1 { font-size: clamp(21px, 3.4vw, 32px); letter-spacing: .2px; }
+  h1 .accent { color: #ffd166; }
+  .tagline { color: #bfe3ea; font-size: 14px; }
+  body.contrast .tagline { color: #e8fbff; }
+  main { max-width: 1280px; margin: 0 auto; }
+  #hud {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14);
+    border-radius: 14px; padding: 9px 12px; margin-bottom: 8px; font-size: 15px;
+  }
+  #hud b { color: #ffd166; }
+  .pill { background: rgba(0,0,0,.28); border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+  #hud-time.danger { color: #ff8a7a; font-weight: 800; }
+  #hud-streak { color: #ffb347; font-weight: 700; min-width: 40px; }
+  .spacer { flex: 1; }
+  button {
+    font: inherit; cursor: pointer; border: 1px solid rgba(255,255,255,.25);
+    background: rgba(255,255,255,.10); color: inherit; border-radius: 10px;
+    padding: 7px 12px; transition: background .15s, transform .1s;
+  }
+  button:hover:not(:disabled) { background: rgba(255,255,255,.2); }
+  button:active:not(:disabled) { transform: scale(.97); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: #e07a5f; border-color: #e07a5f; color: #fff; font-weight: 700; }
+  button.active { border-color: #ffd166; background: rgba(255,209,102,.18); }
+  #timewrap { height: 7px; background: rgba(255,255,255,.12); border-radius: 99px; overflow: hidden; margin-bottom: 10px; }
+  #timebar { height: 100%; width: 100%; border-radius: 99px; background: linear-gradient(90deg, #ffd166, #e07a5f); transition: width .3s linear; }
+  #stage { position: relative; }
+  #board { display: block; width: 100%; border-radius: 16px; touch-action: none; cursor: crosshair;
+           box-shadow: 0 18px 50px rgba(0,0,0,.45); background: #0b2436; }
+  #toast {
+    position: absolute; left: 50%; top: 14px; transform: translateX(-50%) translateY(-8px);
+    background: rgba(10,40,55,.88); border: 1px solid #ffd166; color: #ffe9b8;
+    padding: 7px 16px; border-radius: 999px; font-weight: 700; font-size: 15px;
+    opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #overlay {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(6,30,44,.55); border-radius: 16px; backdrop-filter: blur(2px); padding: 12px;
+  }
+  #overlay.hidden { display: none; }
+  .card {
+    background: linear-gradient(160deg, #155e75, #0c3548); border: 1px solid rgba(255,209,102,.45);
+    border-radius: 18px; padding: 24px 30px; text-align: center; max-width: 94%; max-height: 94%; overflow: auto;
+    box-shadow: 0 24px 60px rgba(0,0,0,.55); animation: pop .35s cubic-bezier(.2,1.6,.4,1);
+  }
+  @keyframes pop { from { transform: scale(.8); opacity: 0; } }
+  .card h2 { font-size: 27px; margin-bottom: 6px; }
+  .card .modes { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 14px 0 6px; }
+  .stars { font-size: 40px; color: #ffd166; letter-spacing: 6px; text-shadow: 0 2px 14px rgba(255,183,94,.6); }
+  .big-score { font-size: 30px; font-weight: 800; color: #ffd166; margin: 6px 0 2px; }
+  .sub { color: #bfe3ea; font-size: 13.5px; margin-bottom: 14px; line-height: 1.55; }
+  .row { display: flex; gap: 9px; justify-content: center; flex-wrap: wrap; }
+  #levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 9px; margin-top: 14px; }
+  .level { text-align: left; padding: 10px 13px; border-radius: 13px; font-weight: 600; }
+  .level small { display: block; font-weight: 400; color: #bfe3ea; margin-top: 3px; }
+  .level .lv-stars { color: #ffd166; letter-spacing: 2px; }
+  .level.active { border-color: #ffd166; background: rgba(255,209,102,.14); }
+  .howto { margin-top: 16px; color: #bfe3ea; font-size: 14px; line-height: 1.65; }
+  .howto b { color: #ffd166; }
+  #spot-state { display: none; }
+  @media (max-width: 640px) {
+    body { padding: 10px 8px 22px; }
+    #hud { font-size: 13.5px; gap: 6px; }
+    .pill { padding: 3px 9px; }
+    button { padding: 6px 10px; }
+    .card { padding: 18px 16px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🪁 Layang &amp; Lentera <span class="accent">— Spot the Difference</span></h1>
+  <span class="tagline">5 tema prosedural — pasar apung, stasiun pegunungan, rumah kaca, perpustakaan ajaib, festival layang-layang. 15 level, 147 perbedaan, 5 mode!</span>
+</header>
+<main>
+  <div id="hud">
+    <span class="pill">📍 <b id="hud-level">—</b></span>
+    <span class="pill">🔍 <b id="hud-found">0/0</b></span>
+    <span class="pill">⭐ <b id="hud-score">0</b></span>
+    <span id="hud-streak"></span>
+    <span class="pill">⏳ <b id="hud-time">0:00</b></span>
+    <span class="pill" title="Stempel tema terkumpul">🎟️ <b id="hud-stamps">▢▢▢▢▢</b></span>
+    <span class="pill" title="Skor terbaik mode ini">🏆 <b id="hud-best">0</b></span>
+    <span class="spacer"></span>
+    <button id="btn-hint" title="Petunjuk (−50 poin)">💡 <span id="hud-hints"></span></button>
+    <button id="btn-zoom" title="Perbesar (atau pinch / scroll, seret untuk geser)">🔎</button>
+    <button id="btn-gallery" title="Gallery: pilih level">🖼️ Gallery</button>
+    <button id="btn-daily" title="Harian: adegan yang sama untuk semua hari ini">📅 Harian</button>
+    <button id="btn-blitz" title="Blitz: 60 detik, rantai adegan, combo berlipat">⚡ Blitz</button>
+    <button id="btn-mirror" title="Mirror: panel kanan dicerminkan">🪞 Mirror</button>
+    <button id="btn-zen" title="Zen: tanpa timer, tanpa penalti">🧘 Zen</button>
+    <button id="btn-loupe" title="Loupe mengikuti pointer (L)">🔍 Loupe</button>
+    <button id="btn-pause" title="Jeda / lanjut (P)">⏸️ Jeda</button>
+    <button id="btn-contrast" title="Mode kontras tinggi">◐</button>
+    <button id="btn-sound" title="Suara nyala/mati">🔇 Suara mati</button>
+    <button id="btn-restart" title="Ulangi level">↻ Ulangi</button>
+  </div>
+  <div id="timewrap"><div id="timebar"></div></div>
+  <div id="stage">
+    <canvas id="board" tabindex="0" aria-label="Papan permainan spot the difference. Gunakan tombol panah dan Enter untuk memilih titik."></canvas>
+    <div id="toast" role="status"></div>
+    <div id="overlay" class="hidden"></div>
+  </div>
+  <div id="levels"></div>
+  <p class="howto">
+    <b>Cara main:</b> ketuk titik yang berbeda di panel mana pun — label jenis bedanya muncul
+    (hilang 👻, warna 🎨, balik arah 🔄, geser ↔️, jumlah 🔢, teks ✏️, ukuran 📏, putar 🌀,
+    pola 🧩, lampu 💡). Ketemu beruntun membangun <b>streak 🔥</b> dan combo; ketuk salah kena
+    <b>−5 detik</b> (kecuali Zen). 💡 petunjuk −50 poin.
+    <b>5 tema prosedural</b> 🛶🚂🦋🕯️🪁 di <b>15 level</b> (5→14 beda, total 147) — selesaikan
+    level untuk mengoleksi <b>stempel tema 🎟️</b>. <b>Mode:</b> 🖼️ Gallery · 📅 Harian (seed
+    tanggal, sama untuk semua) · ⚡ <b>Blitz</b> (60 detik, rantai adegan, +2 dtk per ketemu,
+    combo ×4) · 🪞 <b>Mirror</b> (panel kanan dicerminkan) · 🧘 <b>Zen</b> (santai, tanpa timer).
+    🔍 <b>Loupe</b> mengikuti pointer, pinch/scroll zoom + seret, ⏸️ jeda kapan saja,
+    keyboard: panah + Enter, H petunjuk, P jeda. Selesai tanpa salah &amp; tanpa hint = ★★★.
+    Semua adegan digambar prosedural dari seed — animasi identik di kedua panel, nol aset gambar.
+  </p>
+</main>
+<pre id="spot-state"></pre>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
