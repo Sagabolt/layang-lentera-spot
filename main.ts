@@ -1,13 +1,15 @@
-// Layang & Lentera — Spot the Difference across five procedural Indonesian
+// Layang & Lentera — Spot the Difference across eight procedural Indonesian
 // scenes: floating market at dawn, mountain railway station, botanical
-// glasshouse, magical library and a beach kite festival. Both panels are
+// glasshouse, magical library, beach kite festival, night food market,
+// old-town bicycle workshop and a lotus lake at dawn. Both panels are
 // drawn from a seed; the right one carries programmed mutations (vanish,
 // recolour, flip, move, recount, retext, resize, rotate, pattern, lamp
-// on/off), each find labelled by type. Fifteen levels (147 differences),
-// five modes — Gallery, Daily, Blitz chain, Mirror, Zen — plus a pointer
-// magnifier, theme stamp collection, streaks, hints, stars, best scores,
-// pause, zoom/pan, keyboard play, high contrast and optional WebAudio.
-// Static offline game in game/, handed in here.
+// on/off), each find labelled by type. Twenty-four levels (264
+// differences), six modes — Gallery, Daily, Blitz chain, Mirror, Zen and
+// Versus against an AI rival that claims differences on its own clock —
+// plus a pointer magnifier, theme stamp collection, streaks, hints,
+// stars, best scores, pause, zoom/pan, keyboard play, high contrast and
+// optional WebAudio. Static offline game in game/, handed in here.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
